@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root {
+            --bg-valentine: linear-gradient(135deg, #4a0e0e 0%, #8e1d1d 100%);
+            --accent: #ffb3c1;
+            --glass: rgba(255, 192, 203, 0.15);
+            --paper: #ffffff;
+        }
+
+        body, html { margin: 0; padding: 0; height: 100%; background: var(--bg-valentine); color: #fff; font-family: 'Inter', sans-serif; overflow: hidden; }
+
+        .screen { display: none; height: 100vh; width: 100vw; flex-direction: column; align-items: center; justify-content: center; position: absolute; }
+        .active { display: flex; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* HOME */
+        h1 { font-family: 'Playfair Display', serif; font-size: 3.5rem; font-style: italic; margin-bottom: 30px; text-align: center; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .glass-card { background: var(--glass); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.2); border-radius: 30px; padding: 40px; cursor: pointer; text-align: center; width: 180px; }
+
+        /* CAMERA LAYOUT */
+        .camera-layout { display: flex; align-items: center; gap: 30px; width: 90%; max-width: 900px; }
+        #cam-container { position: relative; flex-grow: 1; border-radius: 20px; overflow: hidden; border: 4px solid #fff; line-height: 0; }
+        #video-feed { width: 100%; transform: scaleX(-1); }
+
+        /* VERTICAL SIDE TIMER */
+        .side-timer-wrapper { display: flex; flex-direction: column; align-items: center; gap: 10px; height: 400px; width: 80px; }
+        .timer-track { flex-grow: 1; width: 20px; background: rgba(255,255,255,0.2); border-radius: 10px; position: relative; overflow: hidden; }
+        #timer-fill { position: absolute; bottom: 0; width: 100%; background: var(--accent); transition: height 1s linear; }
+        .timer-number { font-family: 'Playfair Display'; font-size: 3rem; font-weight: bold; color: var(--accent); }
+
+        /* GALLERY SELECTION */
+        .selection-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; width: 90%; max-width: 850px; margin-top: 20px; }
+        .photo-thumb { width: 100%; aspect-ratio: 3/4; object-fit: cover; border-radius: 15px; border: 4px solid transparent; cursor: pointer; transition: 0.2s; }
+        .photo-thumb.selected { border-color: var(--accent); transform: scale(1.02); box-shadow: 0 0 20px rgba(255,179,193,0.4); }
+
+        .btn { background: var(--accent); color: #4a0e0e; padding: 15px 45px; border-radius: 50px; border: none; font-weight: bold; font-size: 1.2rem; cursor: pointer; margin-top: 20px; }
+
+        /* FINAL RECEIPT OUTPUT */
+        .receipt { background: var(--paper); color: #000; width: 320px; padding: 40px 20px; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; }
+        .receipt-header h2 { font-family: 'Playfair Display', serif; font-size: 3.2rem; margin: 0; text-align: center; line-height: 0.8; }
+        .photo-strip { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 20px 0; }
+        .photo-strip img { width: 100%; filter: grayscale(100%) contrast(1.1); border: 1px solid #000; }
+        .receipt-footer { font-size: 0.75rem; border-top: 2px dashed #000; padding-top: 15px; margin-top: 10px; }
+        .receipt-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .receipt { position: absolute; top: 0; left: 0; width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="home" class="screen active">
+        <h1>The <span style="color: var(--accent)">memory</span> bill</h1>
+        <div class="grid">
+            <div class="glass-card" onclick="startBooth('single')"><h2>Solo Portrait</h2><p>Take 3, Pick 1</p></div>
+            <div class="glass-card" onclick="startBooth('strip')"><h2>Duo Strip</h2><p>Take 6, Pick 3</p></div>
+        </div>
+    </div>
+
+    <div id="camera" class="screen">
+        <div class="camera-layout">
+            <div id="cam-container">
+                <video id="video-feed" autoplay playsinline></video>
+            </div>
+            <div class="side-timer-wrapper">
+                <div class="timer-number" id="digital-clock">8</div>
+                <div class="timer-track"><div id="timer-fill" style="height: 100%;"></div></div>
+                <p style="font-size: 0.7rem; letter-spacing: 2px; transform: rotate(-90deg); margin-top: 20px;">REMAINING</p>
+            </div>
+        </div>
+        <h2 id="shot-label" style="margin-top: 30px; font-family: 'Playfair Display'; letter-spacing: 2px;">SHOT 1/3</h2>
+    </div>
+
+    <div id="gallery" class="screen">
+        <h2 id="gallery-title" style="font-family: 'Playfair Display'; font-style: italic;">Choose Your Favorites</h2>
+        <div class="selection-grid" id="choices"></div>
+        <div style="display: flex; gap: 15px;">
+            <button class="btn" style="background: rgba(255,255,255,0.1); color: white;" onclick="location.reload()">RETAKE</button>
+            <button class="btn" onclick="finalizeBill()">CONFIRM</button>
+        </div>
+    </div>
+
+    <div id="printing" class="screen">
+        <div class="receipt" id="receipt">
+            <div class="receipt-header"><h2>THE<br>MEMORY<br>BILL</h2></div>
+            <div id="photo-output" class="photo-strip"></div>
+            
+            <div class="receipt-footer">
+                <div class="receipt-row"><span>VAT Memories:</span><span>Priceless</span></div>
+                <div class="receipt-row"><span>Sub Total:</span><span>Cherish</span></div>
+                <div class="receipt-row" style="font-weight: bold; margin-top: 5px; font-size: 0.9rem;">
+                    <span>TOTAL:</span><span>LOVE</span>
+                </div>
+                <center><p style="font-size: 0.6rem; margin-top: 15px;">--- THANK YOU FOR SHARING LOVE ---</p></center>
+            </div>
+        </div>
+        <div id="qr-display" class="no-print" style="margin-top: 20px; text-align: center;">
+            <div id="qrcode" style="background: white; padding: 10px; display: inline-block; border-radius: 10px;"></div>
+            <p style="color: var(--accent); margin-top: 10px;">SCAN FOR DIGITAL COPY</p>
+        </div>
+    </div>
+
+    <script>
+        let mode = 'single', photos = [], selected = [];
+        const video = document.getElementById('video-feed');
+
+        async function startBooth(m) {
+            mode = m; photos = []; selected = [];
+            switchScreen('camera');
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+            video.srcObject = stream;
+            
+            const total = (mode === 'single') ? 3 : 6;
+            for(let i=0; i<total; i++) {
+                document.getElementById('shot-label').innerText = `SHOT ${i+1}/${total}`;
+                await runCountdown(8);
+                capture();
+            }
+            video.srcObject.getTracks().forEach(t => t.stop());
+            openGallery();
+        }
+
+        function runCountdown(seconds) {
+            return new Promise(resolve => {
+                let timeLeft = seconds;
+                const clock = document.getElementById('digital-clock');
+                const fill = document.getElementById('timer-fill');
+                const interval = setInterval(() => {
+                    clock.innerText = timeLeft;
+                    fill.style.height = (timeLeft / seconds * 100) + "%";
+                    if(timeLeft <= 0) { clearInterval(interval); resolve(); }
+                    timeLeft--;
+                }, 1000);
+            });
+        }
+
+        function capture() {
+            const temp = document.createElement('canvas');
+            temp.width = video.videoWidth; temp.height = video.videoHeight;
+            const tCtx = temp.getContext('2d');
+            tCtx.translate(temp.width, 0); tCtx.scale(-1, 1);
+            tCtx.drawImage(video, 0, 0);
+            photos.push(temp.toDataURL('image/jpeg'));
+        }
+
+        function openGallery() {
+            switchScreen('gallery');
+            const grid = document.getElementById('choices');
+            grid.innerHTML = '';
+            const limit = (mode === 'single') ? 1 : 3;
+            document.getElementById('gallery-title').innerText = `Pick your top ${limit}`;
+
+            photos.forEach((src, idx) => {
+                const img = document.createElement('img');
+                img.src = src; img.className = 'photo-thumb';
+                img.onclick = () => {
+                    if(selected.includes(idx)) {
+                        selected = selected.filter(i => i !== idx);
+                        img.classList.remove('selected');
+                    } else if(selected.length < limit) {
+                        selected.push(idx);
+                        img.classList.add('selected');
+                    }
+                };
+                grid.appendChild(img);
+            });
+        }
+
+        function finalizeBill() {
+            const limit = (mode === 'single') ? 1 : 3;
+            if(selected.length < limit) {
+                alert(`Please select ${limit} photo(s).`);
+                return;
+            }
+
+            const output = document.getElementById('photo-output');
+            output.innerHTML = '';
+            selected.forEach(idx => {
+                const img = document.createElement('img');
+                img.src = photos[idx];
+                output.appendChild(img);
+            });
+
+            const qrDiv = document.getElementById("qrcode");
+            qrDiv.innerHTML = "";
+            new QRCode(qrDiv, { text: `https://memorybill.com/${Date.now()}`, width: 120, height: 120 });
+
+            switchScreen('printing');
+            setTimeout(() => { window.print(); setTimeout(() => location.reload(), 15000); }, 1000);
+        }
+
+        function switchScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+    </script>
+</body>
+</html>
